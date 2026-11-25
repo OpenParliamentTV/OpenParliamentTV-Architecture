@@ -1,6 +1,6 @@
 # Cross-Parliament Data Structures
 
-_Living document. Last updated 2026-11-24._
+_Living document. Last updated 2026-11-25._
 
 This document surveys the **structural divergences** across the parliaments Open Parliament TV has either implemented or evaluated as integration candidates. It covers the places where the generic hierarchy or ID model leaks, where one parliament's source shape doesn't fit the others, and where the platform's assumptions break down. It is background for [STAGE2-FORMAT.md](STAGE2-FORMAT.md), which defines the Stage 2 JSON format itself; field-level schema details (exact ID strings, faction shapes, language codes) belong there, not here.
 
@@ -159,20 +159,35 @@ For each parliament: the structural facts that differ from the Bundestag baselin
 - **`originPersonID`** is the Chamber's person id, the id Wikidata records for deputies (reinforces §4.4).
 - **One chamber.** `IT` is the Chamber of Deputies; the Senate is a separate institution with its own video platform and records.
 
+#### 2.13 PL (Sejm): timed statements plus an untimed record of the chair, clock-time windows cut from the sitting day's recording, sessions of several days
+
+- **Proceedings spine that carries its own timing, joined to the media by sitting day and clock time (no record matching; NL class).** The record lists every statement (*wypowiedź*) from the rostrum with its speaker, its text and its start and end clock time. The media side is one recording per sitting day and has no per-speech records. The speech set, the text and the timing all come from the text source.
+- **Only part of the spine is timed.** Everything the chair says is one text per sitting day without times of its own, with a mark at the place of each statement and of each vote. What stands between two statements was said between the end of the one and the start of the other, and every vote has a clock time; from these the chair's passages get their time ranges. A passage of the chair is a speech of its own when it is long enough or holds a vote; it is cut where its votes turn to another agenda item and so that no part exceeds 15 minutes (`debug.votes`, `debug.part`). `debug.kind` tells a `statement` from a passage of the `chair`.
+- **One clip, several speakers (DE-ST class).** A few words of the chair after a statement stay inside that statement's speech, each run its own `textBody` item with `speaker`/`speakerstatus`, and so does who interrupts a statement; `people[]` lists every speaker. Notes of the record (applause, interjections) are `comment` blocks. Statements handed in in writing are no speeches.
+- **Votes are speeches of the chair (IT class).** A passage with votes carries the agenda item its votes belong to and `agendaItem.type = voting`, so the speeches of one agenda item can carry different types.
+- **Media not 1:1 with speech (§3.2), solved server-side and addressed in clock time (NL class).** `videoFileURI` is the sitting day's HLS playlist with the speech's start and end as `start`/`stop` query parameters, in milliseconds since 1970, which the stream server cuts out to the second. There is no video-relative reference frame: no offset and no fragment; `additionalInformation.stream` is the uncut playlist.
+- **`media.originMediaID` is not per speech (NL class).** It is the id of the sitting day's transmission, shared by every speech of that day. `textContents[].originTextID` is the sitting day and the statement's number in it (`2026-11-05/23`), for a passage of the chair the place in the chair's text (`2026-11-05/0#040-2`). There is no joint id, so no speech-level `originID`. `media.sourcePage` is the transmission's page with the speech's start time as fragment, which only keeps it unique per speech.
+- **Real per-speech wall-clock.** `dateStart`/`dateEnd` are the record's clock times, in Europe/Warsaw time with their UTC offset. A statement whose end time in the source is unusable has an estimated end (`debug.endEstimated`).
+- **Two-level period axis, clean integer term (DE/AT/IT class).** `electoralPeriod.number = 10` is the sequential term (*kadencja*) and the sittings (*posiedzenia*) are numbered through it, so `session.number` is the sitting number and the key `10{NNN}` (`10068`) fits the platform slots. No dropped intra-term level (§3.4/§4.2 do not apply).
+- **One Stage 2 session = one sitting of one or more days.** A sitting mostly spans two to four days, with one recording per day; `meta.sittingDays` lists the days, and a speech's day shows in its `dateStart`. A session is therefore far larger than in the other parliaments: several hundred speeches and 20 to 50 hours of recording.
+- **Agenda per item of the sitting's agenda.** `agendaItem.id` is the item's number on the agenda (`1`); several speeches share one item (AT class). What is said outside the numbered items (the opening of a day, formal motions, the members' statements at the end of a day) carries a title and no id.
+- **`originPersonID`** is the term and the Sejm's member id (`10/24`), which the Sejm assigns per term, emitted alongside the resolved Wikidata id (reinforces §4.4). Speakers who are no members carry none.
+- **One chamber.** `PL` is the Sejm; the Senate is not covered.
+
 ### Regional parliaments (German Landtage)
 
-#### 2.13 DE-RP (Landtag Rheinland-Pfalz)
+#### 2.14 DE-RP (Landtag Rheinland-Pfalz)
 
 - ~5-digit `meta.session` (`"18085"`) and same shape as DE, with no structural divergence at the hierarchy level. The resulting Stage 2 conforms to the Bundestag-shaped model.
 
-#### 2.14 DE-ST (Landtag Sachsen-Anhalt): three-level temporal hierarchy (Sitzungsperiode dropped)
+#### 2.15 DE-ST (Landtag Sachsen-Anhalt): three-level temporal hierarchy (Sitzungsperiode dropped)
 
 - **Three-level temporal hierarchy.** The native model is `Wahlperiode > Sitzungsperiode > Landtagssitzung > TOP > Redebeitrag`. Sitzungsperiode is a 1–3 day plenary block grouped under a single portal URL; Landtagssitzung is the calendar-day-level unit canonical for Plenarprotokoll citations. The Stage 2 model flattens to `electoralPeriod > session`, so Sitzungsperiode is recorded in `meta.sitzungsperiode` / `debug.*` only and not first-class, the same intra-term-grouping pattern as NO (`sesjon`) and SE (`riksmöte`). 5-digit `meta.session` (`"08105"`) keyed by Landtagssitzung; matches DE/DE-RP shape at the schema level.
 - **Canonical session number is not exposed as structured data.** The portal renders Sitzung numbers only in transcript prose ("Hiermit eröffne ich die NNN. Sitzung") and Tagesordnung / Plenarprotokoll PDF headers, never as a `data-*` attribute or JSON field. The pipeline takes it from the file name of the protocol PDF each sitting day links once the protocol is published (`{NNN}stzg.pdf`), else from the previous sitting day's number + 1.
 - **One clip, several speakers.** Each speaking slot's clip comes with the Stenografischer Bericht text of that clip, which holds the main speech plus the presidium's remarks and members' questions, each opened by a speaker line. Each contribution is its own `textBody` item with `speaker`/`speakerstatus`, and `people[]` lists every speaker of the clip (main speaker first). Procedural slots (`Eröffnung`, `Abstimmung`, `Wahl`) have no person in their heading; their main speaker is the presiding officer.
 - **Wall-clock from the protocol, not the video source.** The clips carry a duration but no start time. The Plenarprotokoll states the sitting's start, breaks (`Unterbrechung`/`Wiederbeginn`) and end, so `dateStart` = start + cumulative clip durations, with the clock moved to the resumption time at the clip the sitting resumed with (found by the protocol text after `Wiederbeginn`), in Europe/Berlin time with its UTC offset. The portal lists the clips by agenda item, while a sitting can take items out of order; the clock follows the protocol's order (`debug.sittingOrder`), `speechIndex` the portal's. Gaps between clips are not in the durations, so the times are approximate. Until the protocol is published (it follows the video), the clock starts at 09:00 (`debug.sittingTimesSource = "default"`).
 
-#### 2.15 DE-SH (Landtag Schleswig-Holstein): three-level temporal hierarchy, video spine + experimental PDF→TEI text
+#### 2.16 DE-SH (Landtag Schleswig-Holstein): three-level temporal hierarchy, video spine + experimental PDF→TEI text
 
 - **Three-level temporal hierarchy.** The native model is `Wahlperiode > Tagung > Landtagssitzung > TOP > Redebeitrag`. Tagung is a 1–3 day plenary block; Landtagssitzung is the calendar-day-level unit canonical for Plenarprotokoll citations. The Stage 2 model flattens to `electoralPeriod > session`, so Tagung is recorded in `meta.tagung` / `debug.*` only and not first-class, the same intra-term-grouping pattern as DE-ST, NO (`sesjon`), SE (`riksmöte`). 5-digit `meta.session` (`"20119"`) keyed by Landtagssitzung; matches DE/DE-RP/DE-ST shape at the schema level.
 - **Video spine + experimental PDF→TEI text.** The per-speech identity comes from the media stream; the Plenarprotokoll PDF is parsed via `optv.shared.pdf2tei` and joined onto that spine in the merger, so matched speeches carry verbatim `textContents` (unmatched keep `[]`). This text path is **experimental and unvalidated** (no Whisper-QC/text-fidelity audit) and not yet platform-ready. Structurally distinct from DE-BE, which has neither a text nor a per-speech video spine. See the three-regime framing in §4.7.
@@ -180,13 +195,13 @@ For each parliament: the structural facts that differ from the Bundestag baselin
 - **Real per-speech wall-clock.** The mediathek list gives each speech's start and end as German clock time, so `dateStart`/`dateEnd` are absolute, emitted with their Europe/Berlin UTC offset (`debug.timesAreVideoRelative = false`), and `session.dateStart`/`dateEnd` span the sitting. The media fragment on the sitting MP4 is a second, video-relative reference frame (it runs from 3 s before to 3 s after the clock times).
 - **Agenda granularity.** A per-speech `(TOP-no, thema)` pair; the merger emits one `agendaItem.id = "TOP-{n}"` per speech, so the agenda is effectively per-speech, slightly over-resolved (§3.5).
 
-#### 2.16 DE-BE (Abgeordnetenhaus von Berlin): no source-side per-speech spine
+#### 2.17 DE-BE (Abgeordnetenhaus von Berlin): no source-side per-speech spine
 
 - **The structural case where no source format provides per-speech segmentation.** The proceedings are published as Plenarprotokoll PDFs only; the open-data XML is metadata + page-anchored agenda only, with zero proceedings text.
 - **Video: session-level only.** The available recordings split each session into a few coarse segments (or post the full session), with no per-speech granularity on either channel.
 - DE-BE is the most extreme case of the structural problem in §3.2 (media not 1:1 with speech): both media *and* text are session-level. The EU/SE startOffset workaround does not apply without first deriving a spine. See the three-regime framing in §4.7.
 
-#### 2.17 DE-BY (Bayerischer Landtag): video spine + experimental PDF→TEI text, native per-speech HLS masters
+#### 2.18 DE-BY (Bayerischer Landtag): video spine + experimental PDF→TEI text, native per-speech HLS masters
 
 - **Video spine + experimental PDF→TEI text (the pilot for this tier):** the per-speech video spine carries identity; the Plenarprotokoll PDF is parsed via `optv.shared.pdf2tei` and joined onto it in the merger, so matched speeches carry verbatim `textContents` (unmatched keep `[]`), and DE-BY additionally runs `align`/`ner`. This text+align path is **experimental and unvalidated** (no Whisper-QC/text-fidelity audit) — not yet platform-ready. Distinct from DE-BE (neither stream).
 - **The source's *native* granularity is the speech.** DE-BY serves **one complete native HLS master playlist per speech**, with no fragment, no offset column, no clip-param. So `videoFileURI` is a directly-playable per-speech clip and the platform needs nothing new (like DE's one-MP4-per-speech but HLS). There is **no per-speech end/duration field** in the source.
@@ -195,7 +210,7 @@ For each parliament: the structural facts that differ from the Bundestag baselin
 - **Parliament-native person id** (the DE-NI / DE-NW class): each speech row in the sitting overview links the member's biography page, whose id is emitted as `people[].originPersonID` (none for state ministers).
 - **Genuine per-TOP agenda granularity.** Each playlist is one debated item with its own title and its own set of speeches: one per Tagesordnungspunkt, and one per motion in the urgent-motions debate (Dringlichkeitsanträge). So the agenda model fits naturally (one `agendaItem` per TOP, `TOP-{n}-{k}` per motion), without DE-SH's per-speech over-resolution (§3.5) or TW's per-speech-kind coarseness.
 
-#### 2.18 DE-BW (Landtag von Baden-Württemberg): video spine + experimental PDF→TEI text, per-part MP4 + offset model
+#### 2.19 DE-BW (Landtag von Baden-Württemberg): video spine + experimental PDF→TEI text, per-part MP4 + offset model
 
 - **Video spine + experimental PDF→TEI text (DE-SH/DE-BY regime):** the Plenarprotokoll PDF is parsed via `optv.shared.pdf2tei` and joined onto the per-speech video spine in the merger, so matched speeches carry verbatim `textContents` (unmatched keep `[]`); `align`/`ner` are wired. **Experimental and unvalidated** (no Whisper-QC; BW's single-debate continuation-merge makes the text↔spine join its hardest case) — not yet platform-ready.
 - **Per-speech video is the SE/DE-SH `#t=start,end` offset model:** one MP4 per Sitzung-part, with per-speech windows addressed by an HTML5 media-fragment `#t=start,end` on `videoFileURI` + `additionalInformation.startOffset/endOffset`. The per-speech **end** is synthesised as the next speech's start *within the same part* (the source carries only a start offset). `sourcePage` is the part's page with `?t={start}`, which its player reads to start at the speech.
@@ -204,7 +219,7 @@ For each parliament: the structural facts that differ from the Bundestag baselin
 - **Two-level period axis (DE-BY class).** `electoralPeriod.number = 17` is a sequential Wahlperiode and `session.number` = Sitzungsnr → `17{NNN}` fits the platform slots. Pure two-level hierarchy, with no dropped intra-term super-level (§3.4/§4.2 do not apply).
 - **Genuine per-TOP agenda granularity.** Each chapter is one Tagesordnungspunkt with its own title/description and speeches (one `agendaItem` per TOP, `id = "TOP-{n}"`), without DE-SH's per-speech over-resolution (§3.5) or TW's per-speech-kind coarseness.
 
-#### 2.19 DE-HH (Hamburgische Bürgerschaft): video spine + subtitle text, then experimental PDF→TEI text, server-cut per-speech clip, real wall-clock, source-native UUID `originMediaID`
+#### 2.20 DE-HH (Hamburgische Bürgerschaft): video spine + subtitle text, then experimental PDF→TEI text, server-cut per-speech clip, real wall-clock, source-native UUID `originMediaID`
 
 - **Video spine + subtitle text until the protocol, then experimental PDF→TEI text (DE-SH/DE-BY/DE-BW regime).** Each sitting carries text from one source. Until the Plenarprotokoll is published (3.5 to 5.5 months after the sitting), each speech carries the mediathek's WebVTT subtitles (from 2022-06-15; speech recognition, corrected for the mediathek), fetched for the speech's own clip and so timed against it: `textContents[].type = "generated"` with cue-derived sentence timings, no aeneas (the align stage only stamps `debug.alignSource = "subtitles"`). The subtitles follow the spoken words without interjections or speaker names. Once the PDF (ParlDok) is parsed via `optv.shared.pdf2tei`, it is joined onto the per-speech video spine in the merger instead (`type = "proceedings"`, unmatched speeches keep `[]`) and aligned with aeneas against each speech clip; a sitting already published with subtitles is re-run with `--rebuild` from a queue. The PDF path is **experimental and unvalidated** (no Whisper-QC/text-fidelity audit) — not yet platform-ready.
 - **Per-speech video is a server-cut HLS clip (the PT model).** The source page lists one server-side-clipped HLS master per Tagesordnungspunkt (`/hls/clipFrom/{ms}/clipTo/{ms}/…`, ms into the day's recording) and each speech's offset + duration within it; the server cuts any range, so narrowing `clipFrom`/`clipTo` to the speech gives the speech's own clip, which is `videoFileURI` (no fragment; `media.duration`, `additionalInformation.startOffset = 0` / `endOffset = duration`). The sign-language stream of the same range is in `additionalInformation.signLanguageVideoFileURI`.
@@ -213,7 +228,7 @@ For each parliament: the structural facts that differ from the Bundestag baselin
 - **Two-level period axis (DE-BY/DE-BW class).** `electoralPeriod.number = 23` is a sequential Wahlperiode and `session.number` = Sitzungsnr → `23{NNN}` fits the platform slots. Pure two-level hierarchy, with no dropped intra-term super-level (§3.4/§4.2 do not apply).
 - **Genuine per-TOP agenda granularity.** Each video is one Tagesordnungspunkt with its own title and TOP number, and its speeches are joined to it; one `agendaItem` per TOP (`id = "TOP-{n}"` when numbered, else a capped title slug), without DE-SH's per-speech over-resolution (§3.5).
 
-#### 2.20 DE-NI (Niedersächsischer Landtag): video spine + experimental VTT text, typed JSON API with per-speech stable speaker IDs and time-aligned VTT text
+#### 2.21 DE-NI (Niedersächsischer Landtag): video spine + experimental VTT text, typed JSON API with per-speech stable speaker IDs and time-aligned VTT text
 
 - **Video spine + experimental VTT text:** unlike the PDF-locked Landtage, DE-NI's source exposes machine-readable, **time-aligned** text (WebVTT subtitles per subject). The subtitle text follows the Plenarprotokoll nearly word for word, but without interjections and without speaker labels, so it is assigned to speeches by time window only. Cue times count from the agenda item's start in the stream, shifted by a per-item offset (`vttOffset`); `parsers/vtt2json.py` places the cues in the stream accordingly, splits them by the speech windows and the merger attaches them onto the per-speech spine by `speechIndex` (`attach_text_by_index`), so matched speeches carry `textContents` **with cue-derived sentence timings** — no separate aeneas alignment step (only `ner` runs). This VTT text path is **experimental and unvalidated** — not yet platform-ready. The merger also records `media.additionalInformation.subtitleVttURI`.
 - **Per-speech video is the PT model (a per-speech server-side HLS clip), but parameterised** rather than a distinct file: a clip endpoint returns a server-side-clipped playlist of one per-Sitzung stream, so the clip URL **is** the speech, and (like DE-HH's server-cut clip, unlike DE-BW's per-part MP4 + fragment) there is no media fragment. The server rounds the clip out to whole HLS segments (1 s or 10 s, depending on the stream), so it can start up to one segment before the speech; `media.additionalInformation.clipStartInStreamSecs` is that second, and sentence timings count from it.
@@ -223,7 +238,7 @@ For each parliament: the structural facts that differ from the Bundestag baselin
 - **Three-level temporal hierarchy** (the DE-ST / DE-SH class, not DE-HH's pure two-level): **Wahlperiode > Tagungsabschnitt > Sitzung**. OPTV's `session.number` is the Sitzung; the Sitzung number is unique within the Wahlperiode, so the flat `19{NNN}` key holds and the dropped intra-term super-level (Tagungsabschnitt) is carried in `meta.tagungsabschnitt`/`debug` (§3.4/§4.2 apply).
 - **`fraktion` is always the party** (even the presiding chair retains their party), the opposite of DE-HH's overloaded function field. The role lives in a separate `function` field (e.g. `Landtagspräsidentin`, `Ministerin für Inneres, Sport und Digitalisierung`), set for chair and government speakers; it is emitted as `people[].role`, and the chair's `context` (president, vice-president) comes from it. Government members' `fraktion` varies: some carry their party, others none, so some government speeches carry no faction.
 
-#### 2.21 DE-NW (Landtag Nordrhein-Westfalen): video spine + experimental HTML-protocol text, parliament-native MdL id + real wall-clock
+#### 2.22 DE-NW (Landtag Nordrhein-Westfalen): video spine + experimental HTML-protocol text, parliament-native MdL id + real wall-clock
 
 - **Video spine + experimental text from the HTML protocol:** the Plenarprotokoll is published as Word-export HTML with a marked speaker line per contribution, so DE-NW parses it directly instead of the PDF (no `optv.shared.pdf2tei` TEI step). The parser groups the speaker lines into one turn per spine speech (the chair's remarks, interposed questions and short interventions stay inside the speech they interrupt; the chair's opening of the sitting is its own turn), and the merger joins the turns onto the per-speech video spine per agenda item with the shared `join_text_to_spine`. Matched speeches carry verbatim `textContents` (unmatched keep `[]`), with the chair and questioners attributed in `textBody` and the chair listed in `people[]`; `align`/`ner` are wired. **Experimental and unvalidated** (no Whisper-QC/text-fidelity audit) — not yet platform-ready.
 - **Per-speech video is the SE/DE-SH `#t=start,end` offset model** (one HLS stream per session, per-speech windows by media fragment + `additionalInformation.startOffset/endOffset`), but with an **offset-source variant**: the precise offsets are *not* in the session page; they are rendered server-side only when a single speech is selected, so they are gated behind a per-speech request rather than present in a bulk feed. Each window ends at the next listed speech's start, so the chair's hand-over stays in the clip; when the next listed speech starts more than 5 minutes after the speech's own end (an item without speech list in between, e.g. the Fragestunde), the speech's own end is used.
@@ -232,7 +247,7 @@ For each parliament: the structural facts that differ from the Bundestag baselin
 - **Separate `fraktion` + `funktion` fields, cleaner than DE-HH's overloaded function field:** `fraktion` is always the party (empty for chair/government), `funktion` the chair/government role. The parser routes them straight to `faction` vs `role` with no disambiguation heuristic.
 - **Two-level period axis (DE-BY/DE-BW/DE-HH class).** `electoralPeriod.number = 18` is a sequential Wahlperiode and `session.number` = Sitzungsnr → `18{NNN}` fits the platform slots. Pure two-level hierarchy, with no dropped intra-term super-level (§3.4/§4.2 do not apply).
 
-#### 2.22 DE-SN (Sächsischer Landtag): video spine + experimental PDF→TEI text, daily-stream `#t=` offset model with both offsets inline + real wall-clock
+#### 2.23 DE-SN (Sächsischer Landtag): video spine + experimental PDF→TEI text, daily-stream `#t=` offset model with both offsets inline + real wall-clock
 
 - **Video spine + experimental PDF→TEI text (DE-SH/DE-BY/DE-BW/DE-HH regime):** the Plenarprotokoll PDF is parsed via `optv.shared.pdf2tei` and joined onto the per-speech video spine in the merger, so matched speeches carry verbatim `textContents` (unmatched keep `[]`); `align`/`ner` are wired. The mediathek list has no chair turns and the session page lists them without a name, so the presiding officer comes from the protocol's chair lines: matched speeches list them in `people[]` (`president`/`vice-president`). **Experimental and unvalidated** (no Whisper-QC/text-fidelity audit) — not yet platform-ready.
 - **Per-speech video is the SE/DE-SH `#t=start,end` offset model on a per-DAY HLS stream.** One daily HLS recording per calendar date; per-speech windows by media fragment + `additionalInformation.startOffset/endOffset`. Unlike DE-BW (which carries only a start offset and synthesises the end as the next speech's start), DE-SN's source gives **both** start and end offsets inline; the end offsets mostly overrun the next speech's start, so each end is clamped to it.
@@ -265,6 +280,7 @@ Each finding labels the layer where the fix belongs (Tools / Schema / Platform).
 | ES | 3 (015) | 4 (0094) | `ES-0150094` (7) | session ✓ |
 | AT | 3 (027) | 4 (0144) | `AT-0270144` (7) | session ✓, pure 2-level; nothing lost in flattening |
 | IT | 3 (019) | 4 (0731) | `IT-0190731` (7) | session ✓, pure 2-level; nothing lost in flattening |
+| PL | 3 (010) | 4 (0068) | `PL-0100068` (7) | session ✓, pure 2-level; a session is a sitting of one or more days, the day is not in the id |
 | TW | 3 (011) | 4 (5011) | `TW-0115011` (7) | session ✓ (digits fit, but `session.number=5011` is a composite encoding of session period × 1000 + meeting number) |
 | EU | 3 (010) | 8 (20251008) | `EU-01020251008` (11) | **mis-parsed as media** (length ≥ 8) |
 | SE | 4 (2025) | 3 (122) | `SE-2025122` (7) | length matches session, BUT period substring is split at pos 3 → period=`"202"`, session=`"5122"` → **wrong values** |
@@ -286,7 +302,7 @@ The Bundestag baseline assumes one video per speech. Most other parliaments have
 
 - **URI media fragment** (`#t=start,end` on a shared recording): SE, DE-SH, DE-BW, DE-NW, DE-SN, FR, IT. Works end-to-end today because the fragment lives in the URI and the player honours it.
 - **Metadata offset** (`additionalInformation.startOffset`, no offset column on the platform side): EU. The UI cannot seek to it.
-- **Server-side clip** (the source serves a per-speech clipped HLS stream): PT (per-speech clip), DE-HH (per-speech range cut from the day's recording), DE-NI (parameterised per-speech clip), NL (clock-time range cut from the calendar day's recording). The `videoFileURI` is a genuine per-speech URL the player streams directly, with no fragment or offset column required.
+- **Server-side clip** (the source serves a per-speech clipped HLS stream): PT (per-speech clip), DE-HH (per-speech range cut from the day's recording), DE-NI (parameterised per-speech clip), NL (clock-time range cut from the calendar day's recording), PL (clock-time range cut from the sitting day's recording). The `videoFileURI` is a genuine per-speech URL the player streams directly, with no fragment or offset column required.
 - **Native per-speech file** (the source's native granularity *is* the speech): DE-BY serves one HLS master per speech, so media *is* 1:1, and the platform needs nothing new, exactly as for DE/DE-RP.
 
 **DE-BE is the most extreme variant:** both media *and* text are session-level, so the offset workaround cannot apply without first synthesising a spine. Reinforces the §4.5/§4.7 architectural questions.
@@ -305,7 +321,7 @@ EU emits a single English `textContents[]` with `originalLanguage: "en"` regardl
 
 | Encoding | Parliaments | Consequence |
 |---|---|---|
-| Small sequential integer | DE (21) and the German Landtage, AT (27), ES (15), EU (10), TW (11), FR (17), PT (17), IT (19), NO (22)¹ | Fits the 3-digit slot; the model's intent |
+| Small sequential integer | DE (21) and the German Landtage, AT (27), ES (15), EU (10), TW (11), FR (17), PT (17), IT (19), PL (10), NO (22)¹ | Fits the 3-digit slot; the model's intent |
 | 4-digit year | FI (2023), NL (2025), SE (2025) | Overflows the 3-digit slot (§3.1); not numerically comparable to the integer codes |
 
 ¹ NO's source is a `"2025-2029"` year-range string, normalised to a synthetic sequential int.
@@ -342,6 +358,7 @@ So the field is non-comparable across parliaments for one reason: FI, NL and SE 
 - DE-BY / DE-BW / DE-HH / DE-SN: genuine per-TOP granularity, one `agendaItem` per Tagesordnungspunkt (DE-BY: one per motion in the urgent-motions debate), a clean fit.
 - NL: one `agendaItem` per agenda item of the report, with the report's UUID as `agendaItem.id`; the model fits.
 - IT: the source has three levels (agenda item > subject > phase). `agendaItem` is the subject, and the phase survives in `debug.phase` and in `agendaItem.type` only.
+- PL: one `agendaItem` per item of the sitting's agenda, with the number on the agenda as `agendaItem.id`; the votes on an item are speeches of the same item with the type `voting`. The model fits.
 
 **Fix (Schema):** Add optional `agendaItem.originID` (parliament-native stable id). SE populates with matter ID. Platform: add `AgendaItemOriginID` column for de-dup on re-import and cross-session matter linking. Document explicitly that the model accepts coarse agenda (TW = one per speech kind) as well as fine (EU = one per item).
 
@@ -361,6 +378,7 @@ The label "session" covers different real-world units:
 | PT | one reunião plenária (calendar-day sitting), per-speech server-side HLS clips from one session recording |
 | NL | one plenaire vergadering (sitting), per-speech clock-time ranges cut from the calendar day's recording |
 | IT | one seduta (numbered sitting), one MP4 per part of the recording with per-speech time ranges |
+| PL | one posiedzenie (numbered sitting) of one or more days, one recording per day with per-speech clock-time ranges cut from it |
 
 **Question / fix (Schema):** Decide whether to add an optional `meta.subSession` field (cheap; lossless for EU sittings and TW meeting decomposition; UI displays it). Alternative: promote to first-class level (`Session > Sitting > AgendaItem > Speech`), which breaks every URL.
 
@@ -380,7 +398,7 @@ These can't be patched; they're decisions about what the model should represent.
 
 ### 4.1 Should "sitting" be a first-class level between Session and AgendaItem?
 
-EU naturally has 3 sittings per day; TW packs term/session-period/meeting into one field. Today both lose the sub-day structure. The reverse problem also exists: DE-ST has a **super-day** level (Sitzungsperiode = multi-day plenary block) above the canonical day-level Sitzung, currently dropped to `meta.sitzungsperiode`. DE-SH has the same shape under a different name (`Tagung`), currently dropped to `meta.tagung`. Options:
+EU naturally has 3 sittings per day; TW packs term/session-period/meeting into one field. Today both lose the sub-day structure. The reverse problem also exists: DE-ST has a **super-day** level (Sitzungsperiode = multi-day plenary block) above the canonical day-level Sitzung, currently dropped to `meta.sitzungsperiode`. DE-SH has the same shape under a different name (`Tagung`), currently dropped to `meta.tagung`. PL has the day *below* the session: its session is the multi-day sitting itself, and the sitting day survives only in `meta.sittingDays` and in each speech's date. Options:
 - (A) Optional `meta.subSession` string: cheap, lossless display.
 - (B) Promote to schema level (`Session > Sitting > AgendaItem`): breaks URLs.
 
@@ -396,7 +414,7 @@ SE uses matter IDs that span sessions; the platform autoincrements per session a
 
 ### 4.4 Should `originPersonID` be a first-class schema field?
 
-SE emits it (Riksdag intressent_id), NO emits it (Stortinget `personID` short codes), DE-NI emits it (Abgeordneten-ID), DE-NW emits it (MdL id), DE-BY emits it (member id of the biography link), NL emits it (the person id of the report), IT emits it (the Chamber's person id). EU has `epId` buried in `additionalInformation`. Bundestag and Yuan have similar identifiers in source data. Useful as a stable cross-check and, for NO, the natural cross-sesjon speaker key. Promotion is additive.
+SE emits it (Riksdag intressent_id), NO emits it (Stortinget `personID` short codes), DE-NI emits it (Abgeordneten-ID), DE-NW emits it (MdL id), DE-BY emits it (member id of the biography link), NL emits it (the person id of the report), IT emits it (the Chamber's person id), PL emits it (the term and the Sejm's member id). EU has `epId` buried in `additionalInformation`. Bundestag and Yuan have similar identifiers in source data. Useful as a stable cross-check and, for NO, the natural cross-sesjon speaker key. Promotion is additive.
 
 ### 4.5 What is the model for parliaments where media ≠ 1:1 with speech?
 
@@ -410,7 +428,7 @@ The platform's DB is multilingual-ready; the pipeline is single-language. EU is 
 
 There are three regimes, distinguished by which streams carry per-speech identity:
 
-- **Both streams have per-speech identity** (DE, DE-RP, DE-ST, ES, EU, SE, TW, NO, FI, FR, PT, IT), or the text stream carries the speeches together with their timing (NL). The merger does its normal job.
+- **Both streams have per-speech identity** (DE, DE-RP, DE-ST, ES, EU, SE, TW, NO, FI, FR, PT, IT), or the text stream carries the speeches together with their timing (NL, PL). The merger does its normal job.
 - **Only the media stream has source-side per-speech identity** (DE-SH, DE-BY, DE-BW, DE-HH, DE-NI, DE-NW, DE-SN: video ✓, the text is not per-speech at source). The media spine is authoritative; per-speech text is **reconstructed and joined onto it** rather than read off the source — for the PDF Landtage via `optv.shared.pdf2tei` (PDF → TEI → text grafted on by speaker/agenda match, which also adds the presiding officer named in the matched text to `people[]` as `president`/`vice-president`/`interim-president` and gives the chair's lines in `textBody` the chair's name and `speakerstatus`), for DE-NW from the speaker lines of the HTML protocol (grouped into one turn per spine speech and joined the same way, per agenda item), and for DE-NI via time-aligned WebVTT subtitles attached by `speechIndex`; DE-HH carries the WebVTT subtitles of each speech's own clip until its protocol PDF is published and joined. Matched speeches carry `textContents`; unmatched ones keep `[]`, and the per-speech clip + speaker + agenda metadata is a valuable artefact on its own. **These text paths are experimental and unvalidated (no Whisper-QC/text-fidelity audit) — not yet platform-ready;** the reconstruction quality (PDF extraction + text↔spine join, or VTT placement) is the open problem, parliament by parliament.
 - **Neither stream has per-speech identity** (DE-BE today). No merger can run; the parliament defers until a structured source materialises.
 
