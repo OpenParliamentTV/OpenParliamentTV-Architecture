@@ -31,15 +31,25 @@
     "textContents": [
       {
         "id": 34,
-        "type": "text",
+        "type": "proceedings",
         "textBody": [
           {
             "type": "speech",
-            "text": "Sehr geehrte Damen und Herren, ..."
+            "speaker": "Max Mustermann",
+            "speakerstatus": "main-speaker",
+            "text": "<p data-type=\"speech\"><span class=\"timebased\" data-start=\"1.000\" data-end=\"3.120\">Sehr geehrte Damen und Herren! </span>...</p>",
+            "sentences": [
+              { "text": "Sehr geehrte Damen und Herren!", "timeStart": "1.000", "timeEnd": "3.120" }
+            ]
           },
           {
             "type": "comment",
-            "text": "(Beifall bei der CDU/CSU, der FDP und dem BÜNDNIS 90/DIE GRÜNEN sowie bei Abgeordneten der SPD und der AfD)"
+            "speaker": null,
+            "speakerstatus": null,
+            "text": "<p data-type=\"comment\">...</p>",
+            "sentences": [
+              { "text": "(Beifall bei der CDU/CSU, der FDP und dem BÜNDNIS 90/DIE GRÜNEN sowie bei Abgeordneten der SPD und der AfD)", "timeStart": "3.120", "timeEnd": "6.400" }
+            ]
           }
         ],
         "sourceURI": "https://www.bundestag.de/resource/blob/813c4/19203-data.xml",

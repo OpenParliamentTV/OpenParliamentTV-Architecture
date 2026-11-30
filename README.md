@@ -12,6 +12,7 @@
 - [PLATFORM-DATAOBJECTS.md](PLATFORM-DATAOBJECTS.md) — Example responses for the platform's data types.
 - [PLATFORM-DB-SCHEMA.md](PLATFORM-DB-SCHEMA.md) — Conceptual relational (MariaDB/MySQL) schema behind the platform: the two-database design, what the tables are, and how they relate.
 - [PLATFORM-URLS.md](PLATFORM-URLS.md) — Frontend and API URL patterns.
+- [PLATFORM-INTEGRATION.md](PLATFORM-INTEGRATION.md) — Integrating OPTV content into other platforms and applications: links to speeches, moments and quotes (citation URLs and quote cards), subtitles, IIIF, XML exports, feeds.
 
 ## Repositories
 

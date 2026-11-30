@@ -8,7 +8,9 @@
 ## 2. Media & Resources
 ### Media Details
 `/media/MEDIAID`  
+`/media/MEDIAID?t=START,END&f=PREFIX,SUFFIX&c=THEME` (citation URL, see [PLATFORM-INTEGRATION.md](PLATFORM-INTEGRATION.md#3-linking-to-a-moment-or-a-quote); further params: `q`, `playresults`)  
 `/api/v1/media/MEDIAID`  
+`/api/v1/media/MEDIAID/transcript.vtt`  
 
 #### Embed
 `/embed/entity?type=TYPE&id=ID`  
