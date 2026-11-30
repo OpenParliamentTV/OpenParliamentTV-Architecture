@@ -78,7 +78,9 @@ A citation URL opens a speech at a given time and highlights the quoted sentence
 https://de.openparliament.tv/media/DE-0190128021?t=11.480,16.600&f=IchBinWirk,KlimVeraWerd&c=l
 ```
 
-![Quote card for the URL above](https://de.openparliament.tv/content/client/images/meta-image.php?type=quote&id=DE-0190128021&t=11.480,16.600&f=IchBinWirk,KlimVeraWerd&c=l)
+| Light (`c=l`) | Dark (`c=d`) |
+|---|---|
+| ![Quote card for the URL above, light](https://de.openparliament.tv/content/client/images/meta-image.php?type=quote&id=DE-0190128021&t=11.480,16.600&f=IchBinWirk,KlimVeraWerd&c=l) | ![Quote card for the URL above, dark](https://de.openparliament.tv/content/client/images/meta-image.php?type=quote&id=DE-0190128021&t=11.480,16.600&f=IchBinWirk,KlimVeraWerd&c=d) |
 
 | Parameter | Value | Effect |
 |---|---|---|
