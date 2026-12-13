@@ -1,6 +1,6 @@
 # Platform Database Schema
 
-_Living document. Last updated 2026-06-26._
+_Living document. Last updated 2026-12-13._
 
 This document describes, **conceptually**, the relational (MariaDB/MySQL) schema behind the [Open Parliament TV Platform](https://github.com/OpenParliamentTV/OpenParliamentTV-Platform): what the tables are, how they group, and how they relate. It is the database counterpart to [PLATFORM-DATAOBJECTS.md](PLATFORM-DATAOBJECTS.md) (the JSON:API objects the platform serves) and [DATA-STRUCTURES.md](DATA-STRUCTURES.md) (the cross-parliament data model).
 

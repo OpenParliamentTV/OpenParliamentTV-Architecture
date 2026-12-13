@@ -1,6 +1,6 @@
 # Cross-Parliament Data Structures
 
-_Living document. Last updated 2026-11-25._
+_Living document. Last updated 2026-12-13._
 
 This document lists the **structural divergences** between the parliaments Open Parliament TV has implemented or evaluated for integration: where the generic hierarchy or ID model does not hold, where one parliament's source data has a different shape from the others, and where the platform's assumptions break down. It is background for [STAGE2-FORMAT.md](STAGE2-FORMAT.md), which defines the Stage 2 JSON format itself. Field-level schema details (exact ID strings, faction shapes, language codes) are documented there.
 
