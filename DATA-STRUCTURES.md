@@ -35,7 +35,7 @@ The detail endpoint parses this by length alone (`getInfosFromStringID()` in `mo
 
 There is no `parliament` table; parliaments live in `config.php` under `$config["parliament"][CODE]`.
 
-This model **assumes the Bundestag shape**: a small-integer sequential Wahlperiode, a small-integer Sitzung within it, one MP4 per speech, one language per text, German title vocabulary for search filters. None of the other parliaments fits it fully.
+This model **assumes the Bundestag shape**: a small-integer sequential Wahlperiode, a small-integer Sitzung within it, one MP4 per speech, one language per text. None of the other parliaments fits it fully.
 
 ---
 
@@ -401,12 +401,6 @@ The label "session" covers different real-world units:
 
 Lightweight recommendation: optional `meta.subSession` (free-form string) **and** optional `meta.sourceLabel` (replaces TW's ad-hoc `meta.meetingCode`). No URL change, no schema break.
 
-### 3.7 [LOW] Search filter is German-only
-
-`applyDefaultFilters` in `modules/search/functions.php` excludes 6 hardcoded German title substrings (`"Befragung"`, `"Fragestunde"`, `"Wahl der"`, `"Wahl des"`, `"Sitzungseröffnung"`, `"Sitzungsende"`). For ES, EU, SE and TW these substrings never appear, so the filter silently does nothing. Its purpose (hide procedural items by default) is lost for every parliament except DE.
-
-**Fix (Platform):** Move excluded substrings to per-parliament config. Better: switch from title substrings to `agendaItem.type` / `nativeType` exclusions (e.g. `EU-voting`, `EU-explanations_of_vote`, `EU-procedural`), which does not depend on title wording and works for every parliament.
-
 ---
 
 ## 4. Structural questions for architecture review
@@ -466,6 +460,6 @@ The work splits into layers with different blast radii:
 
 2. **EU/SE structural redesign:** §3.1, changing `session.number` semantics for EU and `electoralPeriod` semantics for SE (move to valperiod). Depends on resolving §4.1 (sitting model) and §4.2 (period model). Requires a data re-emission for the affected parliaments.
 
-3. **Platform-side cross-parliament features:** §3.7 per-parliament search filters; §3.3 multi-language `text` import path. Concurrent with parliament rollouts.
+3. **Platform-side cross-parliament features:** §3.3 multi-language `text` import path. Concurrent with parliament rollouts.
 
 A breaking schema 2.0 is not needed at present: every structural change above can be made additively.
