@@ -49,7 +49,7 @@ For each parliament, this section lists the structural facts that differ from th
 
 #### 2.1 EU (European Parliament): multiple structural mismatches
 
-1. **"Session" is a plenary day, not a sitting.** EU plenaries run 3 sittings (morning / afternoon / evening) under one daily agenda. The pipeline collapses this into one session per day, so the split into sittings is lost. `session.number = int("YYYYMMDD")` (e.g. `20251008`) is an 8-digit value that **does not fit the platform's 4-digit session slot**.
+1. **One unnumbered sitting per day; the date is the session number.** A plenary day falls into parts separated by breaks (morning debates, voting time, afternoon and evening, each opened with "Resumption of the sitting"), but Rule 159(3) of the Rules of Procedure deems all sittings held on the same day a single sitting. The day has one set of minutes, one verbatim report (CRE) and one recording (`{YYYYMMDD}-0900-PLENARY`, also when the sitting starts at 17:00), so one session per day loses nothing. The sittings have no number, so `session.number = int("YYYYMMDD")` (e.g. `20251008`) is an 8-digit value that **does not fit the platform's 4-digit session slot**.
 2. **Media is not 1:1 with speech.** All speeches of a sitting share one HLS master playlist (`videoFileURI`) and differ only in `media.additionalInformation.startOffset` (seconds). The platform's `media` table has no offset column, so the UI cannot seek to it.
 3. **Multilingual by nature.** Each speech is delivered in one of 24 languages with simultaneous interpretation, but the pipeline emits a single `textContents[]` (English) and hardcodes `originalLanguage: "en"`. The source offers all 24 language renderings, and none are captured at present.
 4. **Term hardcoded.** The electoral period is a constant in the merger; a new term requires a code change.
@@ -230,7 +230,7 @@ For each parliament, this section lists the structural facts that differ from th
 - **Video spine + experimental PDF→TEI text (DE-SH/DE-BY regime):** the Plenarprotokoll PDF is parsed via `optv.shared.pdf2tei` and joined onto the per-speech video spine in the merger, so matched speeches have verbatim `textContents` (unmatched ones keep `[]`); `align`/`ner` are wired. **Experimental and unvalidated** (no Whisper-QC; BW's single-debate continuation-merge makes the join of text and spine its hardest case) and not yet platform-ready.
 - **Per-speech video is the SE/DE-SH `#t=start,end` offset model:** one MP4 per Sitzung-part, with per-speech windows addressed by an HTML5 media-fragment `#t=start,end` on `videoFileURI` plus `additionalInformation.startOffset/endOffset`. The per-speech **end** is set to the next speech's start within the same part (the source has only a start offset). `sourcePage` is the part's page with `?t={start}`, which its player reads to start at the speech.
 - **Wall-clock from the protocol, not the video source.** The chapter list has no per-speech wall clock, but the Plenarprotokoll states the sitting's start, breaks and end to the minute. Part 1 of the recording starts at the sitting's start and each further part at the resumption after the break that ended the previous part (a short break inside a part, with the recording running on, does not split it), so `dateStart` = part start + offset in Europe/Berlin time and `debug.timesAreVideoRelative = false`, accurate to about a minute. Until the protocol is published (it follows the video), the times stay synthetic offsets without a timezone (`timesAreVideoRelative = true`).
-- **Multi-part = a same-day Sitzung split into sequential video files** (not multi-day): a long sitting day is broken into sequential MP4s, each with its own chapter list (offsets restart per part) and **continuous** TOP numbering (a debate can run across the break: `TOP 4` in part 1, `Fortsetzung TOP 4` in part 2). Each part is an MP4 that is addressed on its own, so there is **no cross-file offset arithmetic**. The merger groups parts by (Sitzung, date), orders speeches by `(part, offset)`, and derives `agendaItem.id` from the parsed TOP number (so `TOP 4` / `Fortsetzung TOP 4` become one `agendaItem`). EU's sittings within a day are collapsed and lost (§2.1), while DE-BW keeps the speeches of every part under the one calendar-day session.
+- **Multi-part = a same-day Sitzung split into sequential video files** (not multi-day): a long sitting day is broken into sequential MP4s, each with its own chapter list (offsets restart per part) and **continuous** TOP numbering (a debate can run across the break: `TOP 4` in part 1, `Fortsetzung TOP 4` in part 2). Each part is an MP4 that is addressed on its own, so there is **no cross-file offset arithmetic**. The merger groups parts by (Sitzung, date), orders speeches by `(part, offset)`, and derives `agendaItem.id` from the parsed TOP number (so `TOP 4` / `Fortsetzung TOP 4` become one `agendaItem`). DE-BW keeps the speeches of every part under the one calendar-day session.
 - **Two-level period axis (DE-BY class).** `electoralPeriod.number = 17` is a sequential Wahlperiode and `session.number` is the Sitzungsnr, so the key `17{NNN}` fits the platform slots. The hierarchy has two levels only, with no dropped intra-term super-level (§3.4/§4.2 do not apply).
 - **Agenda granularity per TOP.** Each chapter is one Tagesordnungspunkt with its own title/description and speeches (one `agendaItem` per TOP, `id = "TOP-{n}"`), without DE-SH's per-speech over-resolution (§3.5) or TW's coarse grouping by speech kind.
 
@@ -387,7 +387,7 @@ The label "session" covers different real-world units:
 |---|---|
 | DE / DE-RP / DE-ST / DE-SH / DE-BY / DE-BW / DE-HH / DE-NI / DE-NW / DE-SN / ES | one calendar day (one Sitzung / Landtagssitzung / Sesión) |
 | AT | one Sitzung, but on most plenary days the main sitting is followed by one or more sittings of a minute or two with numbers of their own, so the date does not identify a session (as in FR) |
-| EU | one calendar day with 3 sittings collapsed |
+| EU | one calendar day (one unnumbered sitting, its parts deemed one sitting by Rule 159), one recording per day |
 | SE | one protokoll (calendar day) with sub-debate "anförande" |
 | TW | one meeting within a session period within a term |
 | NO | one møte (calendar day), one or more video "del" parts |
@@ -399,7 +399,7 @@ The label "session" covers different real-world units:
 | DK | one møde i salen (numbered meeting), one MP4 with per-speech time ranges computed from clock times |
 | PL | one posiedzenie (numbered sitting) of one or more days, one recording per day with per-speech clock-time ranges cut from it |
 
-**Question / fix (Schema):** Decide whether to add an optional `meta.subSession` field (cheap; lossless for EU sittings and TW meeting decomposition; UI displays it). Alternative: promote to first-class level (`Session > Sitting > AgendaItem > Speech`), which breaks every URL.
+**Question / fix (Schema):** Decide whether to add an optional `meta.subSession` field (cheap; lossless for TW meeting decomposition; UI displays it). Alternative: promote to first-class level (`Session > Sitting > AgendaItem > Speech`), which breaks every URL.
 
 Lightweight recommendation: optional `meta.subSession` (free-form string) **and** optional `meta.sourceLabel` (replaces TW's ad-hoc `meta.meetingCode`). No URL change, no schema break.
 
@@ -411,7 +411,7 @@ These can't be patched; they're decisions about what the model should represent.
 
 ### 4.1 Should "sitting" be a first-class level between Session and AgendaItem?
 
-EU has 3 sittings per day; TW packs term/session-period/meeting into one field. Today both lose the sub-day structure. The reverse problem also exists: DE-ST has a **super-day** level (Sitzungsperiode = multi-day plenary block) above the canonical day-level Sitzung, currently dropped to `meta.sitzungsperiode`. DE-SH has the same shape under a different name (`Tagung`), currently dropped to `meta.tagung`. PL has the day *below* the session: its session is the multi-day sitting itself, and the sitting day survives only in `meta.sittingDays` and in each speech's date. Options:
+TW packs term/session-period/meeting into one field, so the platform does not keep the session period as a level. DE-ST has a **super-day** level (Sitzungsperiode = multi-day plenary block) above the canonical day-level Sitzung, currently dropped to `meta.sitzungsperiode`. DE-SH has the same shape under a different name (`Tagung`), currently dropped to `meta.tagung`. PL has the day *below* the session: its session is the multi-day sitting itself, and the sitting day survives only in `meta.sittingDays` and in each speech's date. Options:
 - (A) Optional `meta.subSession` string: cheap, lossless display.
 - (B) Promote to schema level (`Session > Sitting > AgendaItem`): breaks URLs.
 
